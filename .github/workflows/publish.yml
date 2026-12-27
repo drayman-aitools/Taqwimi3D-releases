@@ -1,0 +1,41 @@
+name: Publish Taqwimi3D release
+
+# The private Taqwimi3D repo builds the signed APK and pushes it here together
+# with version.txt. This workflow turns that push into a Release with the APK
+# attached.
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "Taqwimi3D.apk"
+      - "version.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < version.txt)"
+          if [ -z "$VERSION" ]; then
+            echo "version.txt is empty" >&2
+            exit 1
+          fi
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "Taqwimi3D.apk" --clobber
+          else
+            gh release create "$TAG" "Taqwimi3D.apk" \
+              --title "Taqwimi3D $VERSION" \
+              --notes "Taqwimi3D $VERSION — signed release APK. Install it over the previous version; your data stays."
+          fi
